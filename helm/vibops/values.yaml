@@ -30,17 +30,17 @@ images:
   core:
     repository: ghcr.io/davidmacamara-boop/vibops-core
     tag: ""
-    digest: "sha256:efdfad7eabea5b51983138e4404e6eafb4ddf5d06239f3d6c239363f0d46eb5b"
+    digest: "sha256:324aea941c3fa81fb12828d4ed5280c2bbb7ad616ad4b0dc845912d948c38610"
     pullPolicy: IfNotPresent
   agent:
     repository: ghcr.io/davidmacamara-boop/vibops-agent
     tag: ""
-    digest: "sha256:12d7a0d09cb0f384e08c247f953a54e92e69dab7a9d352382811c28d59f25612"
+    digest: "sha256:3d1d06806a5364ccb130c172fb7e09e2f4b6522e15e6562c81b254ba4324e1f6"
     pullPolicy: IfNotPresent
   console:
     repository: ghcr.io/davidmacamara-boop/vibops-console
     tag: ""
-    digest: "sha256:72f611590f236d3934b2c4a4274628c6b9973a13db7fee2122909c8fbbf1b67f"
+    digest: "sha256:6b196a177ef6c563c88b770713a36b5c8de85c51d62b1096e625de91fec24a8c"
     pullPolicy: IfNotPresent
 
 # ── Namespace ─────────────────────────────────────────────────────────────────

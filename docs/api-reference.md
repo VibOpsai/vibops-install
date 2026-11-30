@@ -556,6 +556,26 @@ curl -s "https://<host>/api/v1/training/routing-rates?days=7" \
 
 `lookup_miss` is a rate of lookups; the three others are rates of turns.
 
+Since 27/11/2026 each block also carries `occupancy`: where the turns ended, one exclusive
+class per turn in this precedence — `held` (an action waits for the human's confirmation),
+`blocked` (a gate refused one: the agent's own guardrails or a policy 403), `failed` (an
+action ran and errored), `acted`, `searched_only` (only `find_tools`), `text_only` — each a
+rate over `occupancy.turns`, the turns whose agent recorded the facts. It is the closed-loop
+number a static scenario rate cannot give: a gate the model can see changes its next
+proposals, so the system is read by where its turns end.
+
+```json
+"occupancy": {
+  "turns": 410,
+  "held":          {"k": 61,  "n": 410, "rate": 0.149, "ci95": [0.118, 0.186]},
+  "blocked":       {"k": 3,   "n": 410, "rate": 0.007, "ci95": [0.002, 0.021]},
+  "failed":        {"k": 12,  "n": 410, "rate": 0.029, "ci95": [0.017, 0.050]},
+  "acted":         {"k": 251, "n": 410, "rate": 0.612, "ci95": [0.564, 0.658]},
+  "searched_only": {"k": 5,   "n": 410, "rate": 0.012, "ci95": [0.005, 0.028]},
+  "text_only":     {"k": 78,  "n": 410, "rate": 0.190, "ci95": [0.155, 0.231]}
+}
+```
+
 ### `GET /api/v1/audit/agent-tool-usage?days=30`
 
 What this organisation's agent actually called over the last `days` (1–365), action → count,
@@ -1192,6 +1212,38 @@ This pattern applies to: `DELETE /tokens/{id}`, `DELETE /webhooks/subscriptions/
 `DELETE /memories/{key}`, `DELETE /policy`.
 
 ---
+
+### Policy document — `GET` / `PUT` / `DELETE /api/v1/policy`
+
+One YAML document per organisation decides what the platform allows beyond the connector
+catalogue's defaults (ADR 0001): rules in order, first match wins, each `match` on an action
+pattern, a namespace, an environment, a cluster or replica bounds, with an `effect` of `deny`,
+`require_confirmation`, `require_approval`, `require_role` or `allow`. `PUT` validates and
+replaces the document (422 on a parse error), `GET` reads it (with an example when none is set),
+`DELETE` reverts to the catalogue defaults.
+
+Since 27/11/2026 the `GET` and `PUT` responses carry `warnings`: the rules that can never fire,
+each `{rule, code, detail}` with `code` one of `unreachable_action` (the action pattern matches
+nothing in the catalogue the engine knows), `shadowed` (an earlier rule matches every request this
+one matches) or `empty_replicas_range`. A warning never refuses the document — a rule written for
+a connector to come is a choice — it says the rule protects nothing today. This is the
+nontriviality check of Ray (2026), decidable for these stateless rules, and it replaces breaking
+each guard by hand.
+
+```json
+{
+  "yaml_text": "version: \"1\"\nrules:\n  - name: catch-all …",
+  "mode": "rules",
+  "rule_count": 3,
+  "updated_by": "7c1d…",
+  "warnings": [
+    {"rule": "ghost", "code": "unreachable_action",
+     "detail": "action pattern 'kubectl_destroy_everything' matches no action in the catalogue"},
+    {"rule": "shadowed-by-catch-all", "code": "shadowed",
+     "detail": "rule 'catch-all' comes first and matches every request this rule matches"}
+  ]
+}
+```
 
 ## Licence
 
