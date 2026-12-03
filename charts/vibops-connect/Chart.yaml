@@ -5,10 +5,10 @@ description: >
   Deploys the connector agent that bridges client Kubernetes clusters
   to the central VibOps platform.
 type: application
-version: 0.31.58
+version: 0.31.59
 # Suit la version de l image vibops-connect, puisque le tag vide retombe
 # dessus. Un appVersion en retard tirait une image d il y a vingt versions.
-appVersion: "0.78.0"
+appVersion: "0.79.0"
 keywords:
   - kubernetes
   - gpu
