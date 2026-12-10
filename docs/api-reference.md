@@ -961,7 +961,16 @@ Returns a secret with its decrypted value. Checks org vault first, then global v
 
 ### `DELETE /api/v1/secrets/{name}`
 
-Deletes a secret from the org vault.
+Deletes a secret from the org vault — **a dry run unless `?confirmed=true`**: without the
+flag the route answers `200` with `{"dry_run": true, …}` and deletes nothing.
+
+**The organisation's LLM configuration lives here.** The agent reads `llm_provider`,
+`llm_api_key`, `llm_base_url`, `llm_model` and `ollama_base_url` from the organisation's
+secrets, field by field over the instance's environment, cached one minute. The onboarding
+wizard and the Settings → LLM Provider form write these. `PUT /api/v1/agent/config` on the
+agent is the **instance-wide** lever — it changes the in-memory settings for every
+organisation and is forgotten at the next restart; it is an installation tool, not an
+organisation's.
 
 ---
 

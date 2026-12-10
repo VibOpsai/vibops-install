@@ -229,6 +229,12 @@ rbac:
     # configmaps, services, PVCs, and the two scale subresources. What a
     # deployment or a `kubectl scale` needs.
     workloads: false
+    # `create`/`delete` on volumesnapshots and `create`/`patch`/`delete` on
+    # persistentvolumeclaims — what expand_pvc, create_volume_snapshot,
+    # restore_pvc_from_snapshot, delete_volume_snapshot and delete_pvc need
+    # (docs/storage-connector-spec.md §1). The reads (claims, volumes, classes,
+    # CSI drivers, snapshots) are in the base role. Implied by `allowWrite`.
+    storage: false
     # pods/exec and pods/portforward. Separate because a shell inside a running
     # pod is a different capability from deploying one, and reviewers read it
     # differently.

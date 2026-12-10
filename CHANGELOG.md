@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [0.79.3] — 2026-12-10
+
+### Fixed — an organisation's LLM is the organisation's setting (console)
+- Settings → LLM Provider did `PUT /api/v1/agent/config`: the agent's in-memory settings, for **every organisation** on the instance, forgotten at the next restart. Measured on 10/12/2026 on the demonstration host, two organisations, when one was moved to another provider. The form now writes the organisation's secrets — `llm_provider`, `llm_model`, `llm_api_key` (only when a key is typed, never blanking the existing one), `llm_base_url` / `ollama_base_url` (removed when they no longer apply to the chosen provider, so a stale endpoint cannot follow a new provider) — and says whose configuration is in force (`source`: the organisation's own, or the instance default). The instance-wide PUT is no longer reachable from the console; it stays an installation lever.
+- The onboarding wizard gains a **Model** field, saved as `llm_model` with the provider: the instance's default for Claude, `llama3` for Ollama, required for an OpenAI-compatible endpoint where there is nothing to guess. Until now the wizard's "other provider" path left the organisation with the instance's Claude model name, which that endpoint does not serve.
+- The console's `DELETE /api/secrets/{name}` proxy already forwarded the query string; the form sends the `?confirmed=true` core needs (`DELETE /api/v1/secrets/{name}` is a dry run without it — five deletions that deleted nothing until read, earlier that day). `console/tests/test_the_llm_configuration_belongs_to_the_organisation.py`.
+
+### Measured — the storage adapter through the gate, end to end
+- On 10/12/2026, on the demonstration fleet at v0.79.2: an operator's request to expand a claim on `scw-par` went `find_tools` → `get_pvc` through the gateway (the blast radius: Bound, 1Gi, class allows expansion, mounted by one Running pod) → `expand_pvc` → core's **409** → a `pending_action` with a hash bound to the arguments and a ten-minute expiry → the confirming turn → the job through the gateway → the kernel's read-back **proven** (`claim 'vibops-gate-test' has 2Gi (2Gi asked)`), with the two refusals and the confirmed run in the audit chain. On Qwen 3.8 27B through OpenRouter; Claude Sonnet reached the 409 in the same way before the host's Anthropic credit ran out.
+- A gap found on the way, closed here: the wizard's secrets set an organisation's provider, key and base URL, **not its model** — `llm_model` was not among `WIZARD_SECRETS`, so an organisation moved to an OpenAI-compatible endpoint kept the instance's `claude-sonnet-4-6` as its model name, which that endpoint does not serve; the exercise had to use `PUT /api/v1/agent/config`, which changes the model for every organisation. `llm_model` is now read per organisation like the three others (`test_the_organisation_s_model_follows_its_endpoint`). Also learnt: `DELETE /api/v1/secrets/{name}` answers 200 with a dry-run summary unless `?confirmed=true` — five deletions that deleted nothing until read.
+
+### Fixed — the gateway could grow a claim it was not allowed to look at (chart 0.31.62)
+- Measured on 10/12/2026 under the demo gateway's own service account, before exercising the storage adapter through it: `patch persistentvolumeclaims` yes (the `workloads` family has always carried the claim writes), `get persistentvolumeclaims` **no**, and no read either on volumes, storage classes, CSI drivers, snapshots or snapshot classes — the shape the ConfigMap family had on 25/10/2026: a write the role allows, a read it does not, so the action runs and its proof read fails. The base role now reads claims, volumes, storage classes, CSI drivers, snapshots, snapshot classes and contents.
+- A `rbac.write.storage` family: `create`/`delete` on volumesnapshots and `create`/`patch`/`delete` on claims — what the five storage writes need, granted alone by a site that wants storage operations and no deployment writes; implied by `allowWrite` like the workloads it belongs with. `tests/test_the_gateway_grants_only_what_is_asked.py` holds it to exactly those resources.
+
 ## [0.79.2] — 2026-12-10
 
 ### Fixed — the OpenAI-compatible client could not be built under httpx2 2.17

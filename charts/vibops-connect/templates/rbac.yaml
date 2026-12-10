@@ -19,6 +19,22 @@ rules:
   - apiGroups: ["metrics.k8s.io"]
     resources: ["pods", "nodes"]
     verbs: ["get", "list"]
+  # Storage, adapter 1 (docs/storage-connector-spec.md §1): what a claim is, what
+  # its class allows, which driver serves it, whether a snapshot is ready. Reads
+  # only. Measured on 10/12/2026 under the demo gateway's own identity, before
+  # this rule: `patch persistentvolumeclaims` yes (the workloads family), `get
+  # persistentvolumeclaims` no — the gateway could grow a claim it was not
+  # allowed to look at, so the write ran and its proof read failed, the shape
+  # the ConfigMap family had on 25/10/2026. The reads belong in the base role.
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims", "persistentvolumes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses", "csidrivers"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshots", "volumesnapshotclasses", "volumesnapshotcontents"]
+    verbs: ["get", "list", "watch"]
   # La mesure de consommation lit dcgm-exporter a travers le proxy du serveur
   # d'API, ce qui est une ressource distincte de `services` : lister le service
   # ne donne pas le droit de le traverser. Sans cette ligne, le collecteur
@@ -146,6 +162,21 @@ rules:
   - apiGroups: ["batch"]
     resources: ["jobs", "cronjobs"]
     verbs: ["create", "update", "patch", "delete"]
+{{- end }}
+{{- if or .Values.rbac.allowWrite $ecrit.storage }}
+  # Storage, adapter 1: a CSI snapshot of a claim (create_volume_snapshot,
+  # delete_volume_snapshot) and the claim itself (expand_pvc patches it,
+  # restore_pvc_from_snapshot creates one, delete_pvc deletes it). The claim
+  # verbs repeat the workloads family on purpose: a site that wants storage
+  # operations and no deployment writes grants this family alone. Implied by
+  # `allowWrite` like the workloads it belongs with — a snapshot retains
+  # capacity, it is not a pivot.
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshots"]
+    verbs: ["create", "delete"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["create", "patch", "delete"]
 {{- end }}
 {{- if or .Values.rbac.allowWrite $ecrit.exec }}
   # A shell inside a running pod. Its own family because it is a different

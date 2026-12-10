@@ -146,8 +146,8 @@ connected. Add `--set rbac.allowWrite=true` for a site the agent is expected to
 act on; it adds the write verbs on the resources the agent manipulates, never on
 Secrets or RBAC objects. For one capability rather than all of them,
 `rbac.write.workloads`, `rbac.write.exec`, `rbac.write.networking`,
-`rbac.write.namespaces` and `rbac.write.schedulerQueues` grant them one family
-at a time — see the chart's `values.yaml`. The command the console prints sets
+`rbac.write.namespaces`, `rbac.write.schedulerQueues` and `rbac.write.storage` grant
+them one family at a time — see the chart's `values.yaml`. The command the console prints sets
 none of these.
 
 **`gateway.clusterName` is not cosmetic.** A cluster name is the address a job
@@ -172,7 +172,7 @@ docker run -d --name vibops-connect --restart unless-stopped \
   -e VIBOPS_CORE_URL="https://vibops.example.com" \
   -e VIBOPS_GATEWAY_ID="3f2a…-…-…" \
   -e VIBOPS_TOKEN="kR7…" \
-  ghcr.io/davidmacamara-boop/vibops-connect:v0.79.2
+  ghcr.io/davidmacamara-boop/vibops-connect:v0.79.3
 ```
 
 Those three variables gate start-up. Connect exits immediately without any one
