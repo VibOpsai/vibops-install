@@ -30,17 +30,17 @@ images:
   core:
     repository: ghcr.io/davidmacamara-boop/vibops-core
     tag: ""
-    digest: "sha256:a11c61debe0a4e3c08b02d6fd8d0c562d3f4da41145e8ee7d734cadd216766a3"
+    digest: "sha256:9e4e6c2402811305c099eace92f9f2bfd2074069c9cb46998fba3e39929a45ba"
     pullPolicy: IfNotPresent
   agent:
     repository: ghcr.io/davidmacamara-boop/vibops-agent
     tag: ""
-    digest: "sha256:290d41bc2361e5b3031db456cb24bc62e6085a580bc156a767f51acd0ac80161"
+    digest: "sha256:fdd05e62a5bf12d38c2f99887f510ad4e0dafb34f6afb7eeacdae68085be89de"
     pullPolicy: IfNotPresent
   console:
     repository: ghcr.io/davidmacamara-boop/vibops-console
     tag: ""
-    digest: "sha256:0f2ac5685c0a0917226f4d7657c00ff9a8881a735d184b71d711106bccc5f734"
+    digest: "sha256:2d8f74f20c625528ff84e60459e5b0cf62344ad708f020d3a9f3ed1e1896bf38"
     pullPolicy: IfNotPresent
 
 # ── Namespace ─────────────────────────────────────────────────────────────────
@@ -78,6 +78,8 @@ core:
   # chain, and a new key does not re-sign what is already written).
   secret:
     secretKey: ""          # generated — signs the audit chain, pinned once set
+    auditSigningKey: ""    # generated — Ed25519 seed for exports, receipts and anchored heads (ADR 0089); rotatable: a new seed wins
+    auditSigningKeyPrevious: ""  # the seed(s) just rotated out, comma-separated, oldest last — kept while their artefacts are to be verified
     jwtSecretKey: ""       # generated — the agent reads this same Secret
     authPasswordHash: ""   # vide = auth désactivée
 

@@ -250,6 +250,7 @@ A team defines what its members are allowed to do (on which clusters, which name
 | `readonly` | View clusters, logs, dashboard — no actions |
 | `developer` | Deploy, scale, rollback — within their team's scope |
 | `org_admin` | Everything — full organization management |
+| `auditor` | Read the audit trail — the chain, its exports and verification, the receipts — and nothing else; granted by invitation, for a period (see [Invite an auditor](#invite-an-auditor)) |
 
 ---
 
@@ -936,7 +937,7 @@ Show me last night's receipts.
 Give me the receipt of the bsq-ai-inference incident as a document.
 ```
 
-The agent answers with `list_intervention_receipts` and `get_intervention_receipt`; the API serves the same at `GET /api/v1/receipts/{id}?format=markdown`.
+The agent answers with `list_intervention_receipts` and `get_intervention_receipt`; the API serves the same at `GET /api/v1/receipts/{id}?format=markdown`. The JSON form is signed Ed25519 on hand-over, over every field of the document: filed with the instance's public key, it is checked later and without VibOps by `vibops audit verify-receipt` (see [Verifying an export or a receipt on your side](#verifying-an-export-or-a-receipt-on-your-side)).
 
 ### Automations: Triggers and Agents
 
@@ -1350,6 +1351,7 @@ This is where you manage user accounts: creation, teams, role, password, activat
 | `readonly` | View clusters, logs, dashboard, read-only chat | Launch jobs, modify resources, access Admin |
 | `developer` | Everything `readonly` + deploy, scale, rollback, launch jobs | Manage users, secrets, licenses. Prod actions subject to team restrictions. |
 | `org_admin` | Everything — manage teams, members, secrets, notifications, license | Nothing — full access |
+| `auditor` | Read the audit trail: Settings → Audit (chain state, signed export, receipts, public key), `GET /audit`, `/audit/export`, `/audit/verify`, `/receipts` | Everything else — no cluster, no job, no secret, no agent tool, no other console page. Granted by invitation with an end date; the access ends on its own. |
 
 > **Important:** The role is global to the organization. Fine-grained scope (which clusters, which namespaces) is controlled by teams. A `developer` without an assigned team can act on everything.
 
@@ -1381,6 +1383,39 @@ This is where you manage user accounts: creation, teams, role, password, activat
 - A user can belong to multiple teams — the broadest permissions apply
 
 ---
+
+### Invite an auditor
+
+An auditor is someone outside the operations team — a client's compliance
+officer, an external auditor — who must be able to read the audit trail without
+asking the operator for it, and must not be able to touch anything else.
+
+1. Admin → **Users** sub-tab → **+ Invite an auditor**
+2. Fill in an email (optional) and **Access ends on** — the date after which the
+   account, its sessions and its API token are all refused
+3. Click **Create the invitation** and hand the link to the auditor (valid 48 hours)
+
+On acceptance the auditor chooses a username and password, joins the
+organisation's **Auditors** team with the `auditor` role, and receives an API
+token that expires with the access. From then on they can:
+
+- open the console and see **Settings → Audit** and nothing else — the chain's
+  state, the signing key, the external witness, the receipts, the signed export;
+- or never open the console: pull the export with the SDK and verify it offline,
+  with the token they were handed —
+
+```bash
+export VIBOPS_TOKEN=vbops_…      # the token shown once on acceptance
+curl -s "https://<host>/api/v1/audit/export?format=json&since=2026-11-01T00:00:00Z" \
+  -H "Authorization: Bearer $VIBOPS_TOKEN" > audit.json
+curl -s https://<host>/api/v1/audit/public-key > public-key.json
+vibops audit verify-export audit.json --public-key public-key.json
+```
+
+Their reads are recorded in the audit chain like anyone else's. Pending
+invitations are listed under the same button and can be revoked; a user whose
+access has ended shows **access until** beside their name and is refused at
+login with the date.
 
 ### Per-cluster roles (overrides)
 
@@ -1931,7 +1966,31 @@ Connect VibOps to your external tools so the agent can use them automatically.
 
 ### Audit
 
-The audit log is the **complete and immutable** history of everything that happened in VibOps: every job launched, every action denied, every configuration change.
+The **Audit** sub-tab shows the chain the tab is named after — what the
+organisation's audit trail says about itself, and what a third party holds of it:
+
+- **Chain intact / not intact** — the result of `GET /audit/verify`: how many
+  signed rows were checked, how many are unsigned, under which signature
+  version, and the first broken link if any.
+- **Signing key** — whether this instance signs what leaves it (exports,
+  receipts, anchored heads), with the key id and the public key to download.
+- **External witness** — when the chain head was last anchored in your SIEM, how
+  many rows it covered, why (`scheduled`, or `rebuild` with the operator's name),
+  and whether the witnessed head is still in the chain. A head the witness holds
+  that the chain no longer contains turns the whole result red: the rows were
+  rewritten after the last anchor.
+- **Export for an auditor** — the period's rows with their chain signatures, a
+  manifest signed by this instance and the anchors of the range, downloaded with
+  the public key beside it. See [Verifying an export or a receipt on your side](#verifying-an-export-or-a-receipt-on-your-side).
+- **Intervention receipts** — the unattended runs of the last 30 days, each
+  opening as JSON (signed) or as a document.
+
+An `auditor` user (see [Invite an auditor](#invite-an-auditor)) sees this view
+and nothing else.
+
+### Operations
+
+The **Operations** sub-tab is the table the Audit tab used to show: the **complete and immutable** history of everything that ran in VibOps — every job launched, every action denied, every configuration change.
 
 **What it is for:**
 - Find out who did what and when (essential after an incident)
@@ -3763,7 +3822,7 @@ VibOps supports both **pull** (existing) and **push** (new) delivery of audit lo
 Available to org admins via `GET /api/v1/audit/export`:
 
 ```bash
-# JSON with HMAC-signed manifest
+# JSON — the events plus a manifest signed Ed25519 by the instance
 GET /api/v1/audit/export?format=json&since=2026-01-01T00:00:00Z
 
 # CEF for Splunk / ArcSight
@@ -3822,6 +3881,30 @@ Events arrive with `ddsource=vibops`, `service=vibops-audit`, tagged `org_id:<id
 | `POST` | `/api/v1/audit/siem/push` | Push a batch (query params: `since`, `until`, `action`, `limit`) |
 
 The SIEM token is stored encrypted (Fernet). Org admin required.
+
+#### The chain head, anchored in your SIEM
+
+Once a SIEM destination is configured, VibOps publishes the head of your audit
+chain to it **every hour**, as a `vibops.audit.anchor` event: the signature of
+the last row, its id and timestamp, how many rows the chain holds, and an
+Ed25519 signature over those fields that you can check against
+`GET /api/v1/audit/public-key`. Nothing is sent twice: an unchanged head
+produces no event. The copy that counts is the one your SIEM holds — it is the
+reference point the operator of the instance cannot rewrite.
+
+`GET /api/v1/audit/verify` reports it under `anchoring`: when the head was last
+witnessed, how many rows it covered, and `head_held` — whether the chain still
+contains that head. A chain rewritten wholesale verifies perfectly against
+itself; if the witnessed head is gone, `verified` is `false` with
+`first_broken: null`, and the message says the rows were rewritten after the
+last anchor.
+
+A legitimate rewrite announces itself. `POST /audit/rebuild-chain` (org admin
+plus the internal key) publishes the head it is about to replace and the head
+it produced, both with `reason: "rebuild"` and the operator's name, and refuses
+to start when your SIEM does not acknowledge. Keep those events: an anchor the
+chain no longer contains, with no rebuild event beside it, is what tampering
+looks like from your side.
 
 ---
 
@@ -4026,9 +4109,40 @@ GET /api/v1/audit/export?format=cef
 GET /api/v1/audit/export?format=leef
 ```
 
-Each export includes a signed manifest (`HMAC-SHA256`) for chain-of-custody verification. Maximum 50 000 events per call — paginate with `since`/`until` for larger ranges.
+Each event carries everything its chain signature covers (`payload`, `result`,
+`reason`, `matched_rule`, `prev_hmac`, `row_hmac`). The JSON envelope is
+`export_meta` + `events`; `export_meta` is a manifest **signed Ed25519** by the
+instance: organisation, filters, `row_count`, `rows_digest` (SHA-256 over the
+canonical events, in order), first and last row, the `anchors` your SIEM was
+given for that range, `signed_at`, and `signature: {alg, key_id, value}`. CEF and
+LEEF carry the same manifest as a final `vibops.audit.export_manifest` line. An
+instance without `AUDIT_SIGNING_KEY` answers `signature: null` and says why.
+Maximum 50 000 events per call — paginate with `since`/`until` for larger ranges.
 
 Available to **org admins** only.
+
+#### Verifying an export or a receipt on your side
+
+The public key is published at `GET /api/v1/audit/public-key` (no token). With
+it, the MIT Python SDK checks what you were handed without calling the instance
+back:
+
+```bash
+pip install 'vibops[verify]'
+curl -s https://<host>/api/v1/audit/public-key > public-key.json
+
+vibops audit verify-export  vibops-audit.json --public-key public-key.json --witness anchors.json
+vibops audit verify-receipt receipt.json      --public-key public-key.json
+```
+
+Three questions, answered separately: **content integrity** (the rows in hand
+hash to the manifest's `rows_digest`), **statement authenticity** (the signature
+verifies against the key it names), **third-party dating** (the manifest's
+anchors match the `vibops.audit.anchor` events exported from your SIEM —
+`--witness` takes a JSON array, JSON lines, a Splunk or a Datadog export). A
+check that cannot be established says so in those words — an unsigned export
+reads `statement authenticity: not established (unsigned)` — rather than
+passing. Exit code 0 when content and statement hold.
 
 ### Budget hard cap — pre-flight enforcement
 
@@ -4090,7 +4204,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | **Infrastructure** | Clusters, Gateways, Git, CI, Integrations | Connect clusters, configure Git/CI, external integrations (Datadog, SIEM) |
 | **Governance** | Tool Policy, Org Policy, Approvals, Agent Tools | Access control, policy-as-code, approval gates, tool catalog (<!-- fig:actions -->456<!-- /fig --> actions) |
 | **Operations** | Notifications, Secrets, Memories | Alert channels, encrypted secrets, agent memory |
-| **Compliance** | Audit, Eval, Data | Immutable audit log, LLM-as-judge evaluation, training dataset |
+| **Compliance** | Audit, Operations, Eval, Data | Chain state, signed export, receipts and public key; the jobs table; LLM-as-judge evaluation; training dataset |
 | **Security** | SSO/LDAP, API Tokens | Enterprise SSO (OIDC), LDAP/AD integration, API token management |
 
 ### Chat Panel

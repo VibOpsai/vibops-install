@@ -58,7 +58,21 @@ else
 fi
 
 # ── 2. Worker status ──────────────────────────────────────────────────────────
-WORKER_RAW=$(echo "$HEALTH" | python3 -c "import sys,json; h=json.load(sys.stdin); print(h.get('checks',{}).get('worker','unknown'))" 2>/dev/null || echo "unknown")
+# Core answers "checking" on a cold start (its first probe runs in the
+# background) and "no workers responding" while Celery is still connecting —
+# and nothing upstream waits for the worker: `wait-healthy` watches the compose
+# healthchecks, and the worker service has none. Measured on 10/12/2026 on the
+# Install smoke of v0.79.3: the one read landed in that window and the quickstart
+# was declared failed on a stack that was healthy ten seconds later. So a status
+# that is not `ok` is read again, up to eight times five seconds apart, before it
+# is believed; a worker that is really down still fails, forty seconds later.
+_worker_of() { echo "$1" | python3 -c "import sys,json; h=json.load(sys.stdin); print(h.get('checks',{}).get('worker','unknown'))" 2>/dev/null || echo "unknown"; }
+WORKER_RAW=$(_worker_of "$HEALTH")
+for _attempt in $(seq 1 8); do
+  case "$WORKER_RAW" in ok*) break;; esac
+  sleep 5
+  if HEALTH_AGAIN=$(_get /api/v1/health 2>/dev/null); then WORKER_RAW=$(_worker_of "$HEALTH_AGAIN"); fi
+done
 
 if [[ "$WORKER_RAW" == unknown ]]; then
   fail "Worker status: unknown — run: docker compose restart worker beat"
