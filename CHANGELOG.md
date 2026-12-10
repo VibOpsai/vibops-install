@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.79.5] — 2026-12-10
+
+### Fixed — measured on the demonstration host right after v0.79.4 (ADR 0089)
+- `GET /audit/verify` carried its `signing` block only on the red answers; the green one did not, and the console's Audit view read an instance with `AUDIT_SIGNING_KEY` set as "no signing key". The block is on every answer.
+- An auditor invited, arrived and exporting the trail left no row in the chain, while §7 said their reads were on the record. Three events are now written to the chain: `audit.exported` (format, range, row count, `rows_digest`, `key_id` — the next export shows who took the previous one out), `invite.created` (by whom, for whom, which role, until when) and `invite.accepted` (signed by the one who arrived, with the role and the end of access).
+- The ADR's "after" measurement is recorded: the host's signed export verified offline by the SDK, its tampered copy refused on content with the signature intact, the auditor's door exercised end to end; no SIEM on that host, so the dating and the rebuild's anchors stay held by the tests.
+
 ## [0.79.4] — 2026-12-10
 
 ### Added — the auditor's door (ADR 0089 §7)
