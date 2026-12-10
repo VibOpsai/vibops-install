@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.79.6] — 2026-12-11
+
+### Fixed — the organisation's model is the one every request carries
+- Measured on 11/12/2026 on the demonstration host, switching the demo organisation to OpenRouter and `qwen/qwen3.8-27b` through its four LLM secrets: the agent rebuilt its client on them and `GET /agent/config` said "qwen, source secrets" — and every request still carried the instance's `claude-sonnet-4-6`, which OpenRouter refused with a 400. The five call sites of the chat loop read `settings.llm_model` straight; they now take the model `_bind_llm` resolved for the organisation, and a source guard keeps it that way. Until this ships, `PUT /agent/config {"model"}` on the agent (in memory, reset by a restart) is the way to run one instance on another model.
+
 ## [0.79.5] — 2026-12-10
 
 ### Fixed — measured on the demonstration host right after v0.79.4 (ADR 0089)
