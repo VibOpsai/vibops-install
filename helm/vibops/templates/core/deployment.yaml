@@ -78,6 +78,10 @@ spec:
               value: {{ .Values.core.env.APP_ENV | quote }}
             {{- include "vibops.appDatabaseEnv" . | nindent 12 }}
             {{- include "vibops.redisEnv" . | nindent 12 }}
+            {{- if .Values.core.env.VIBOPS_URL }}
+            - name: VIBOPS_URL
+              value: {{ .Values.core.env.VIBOPS_URL | quote }}
+            {{- end }}
             {{- if .Values.core.kubeconfig.secretName }}
             - name: KUBECONFIG
               value: {{ .Values.core.kubeconfig.mountPath }}/config

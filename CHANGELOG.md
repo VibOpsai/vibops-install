@@ -7,6 +7,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.79.8] — 2026-12-13
+
+### Fixed — the second pass of the 13/12/2026 review
+- **The invitation link opens a page.** It pointed at the core's POST-only API route on a default URL nobody set. The console now serves `/invites/{token}/accept` as a page: the invitee sees the organisation, the role and the end of access, chooses a username and a password, and receives the API token once; two public relays carry the read and the acceptance. `VIBOPS_URL` is the console's public URL and is now documented, in `.env.example`, and in the chart (`core.env.VIBOPS_URL`).
+- **An invitation whose access period has already ended is refused** (`410 This invitation's access period has already ended; ask for a new invitation.`) instead of creating an account whose every credential is dead.
+- **A cluster grant never carries the auditor role**: the mapping parser and `grant_cluster_role` validate cluster grants against the three cluster roles, as the database CHECK does — a mapping no longer passes here to fail at the next login's commit.
+- **A witness that cannot be reached is a 502, not a 500**: connection refused, timeout or TLS errors around the SIEM are a `SiemError`, so the rebuild answers "nothing was rewritten — retry when the SIEM answers" as designed.
+- **The agent attributes exchanges to the model that answered**: training records and the failure text carry the organisation's model, not the environment's.
+- **Console**: an access end renders as a date, not a negative duration (`formatDate`); the export range covers the whole of both chosen days; the Admin button keeps an auditor on the Audit view instead of toggling to a hidden dashboard.
+- **Helm**: `AUDIT_SIGNING_KEY_PREVIOUS` is preserved like the current seed, so a plain `helm upgrade` no longer forgets the key yesterday's exports were signed with.
+
 ## [0.79.7] — 2026-12-13
 
 ### Fixed — the auditor's door, closed at every door (review of 13/12/2026, ADR 0089 §7)

@@ -1393,7 +1393,9 @@ asking the operator for it, and must not be able to touch anything else.
 1. Admin → **Users** sub-tab → **+ Invite an auditor**
 2. Fill in an email (optional) and **Access ends on** — the date after which the
    account, its sessions and its API token are all refused
-3. Click **Create the invitation** and hand the link to the auditor (valid 48 hours)
+3. Click **Create the invitation** and hand the link to the auditor (valid 48 hours). The link
+   opens the console's acceptance page — set `VIBOPS_URL` to the console's public URL so the
+   link points there
 
 On acceptance the auditor chooses a username and password, joins the
 organisation's **Auditors** team with the `auditor` role, and receives an API
