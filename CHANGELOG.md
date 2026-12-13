@@ -7,6 +7,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.79.7] — 2026-12-13
+
+### Fixed — the auditor's door, closed at every door (review of 13/12/2026, ADR 0089 §7)
+- **The agent refuses an auditor-only token.** Core confined the role to the audit routes, but the agent reaches core under its own service identity: a chat turn from an auditor would have run every tool as an admin. The agent now answers `403 Auditor access is limited to the audit trail; the agent is not part of it.`, and the console does not show the chat panel to an auditor.
+- **SSO and LDAP honour the end of access.** Both built their context from the database and issued uncapped tokens without reading `access_expires_at`; an auditor whose address is in the directory kept logging in after the mandate. The context now carries the end, the build refuses past it in the same words as the password login, and the token is capped at it.
+- **A service account without the admin flag no longer reads the trail.** `reads_audit()` had admitted every service account, which the `is_org_admin` guard it replaced refused — the agent's unscoped identity could take the organisation's export out.
+- **The SDK no longer declares every export after a rebuild "not dated".** A rebuild anchors the head it is about to rewrite; the verifier counted that head's re-signing as a contradiction forever. A vanished head is now tolerated when a later anchor announces a rebuild, and only the latest anchor must hold — as the instance's own verification checks it. The same vanished head with no rebuild announced after it still fails, as the tamper it looks like.
+
+### Changed — the price list in three tiers
+- `docs/pricing-roi.md` and `docs/pricing-calculator.md`: **floor** per GPU managed (see and ask — the former grid, unchanged in its figures, with 100 / 400 / 2,000 proven actions included), **result** per proven action by blast-radius class ($0 read, $10 reversible, $40 destructive confirmed; refused, held, failed and unproven executions never billed; overage capped at the floor), **SLA** carried by certified integrators (P1 30 min, P2 4 h, 15–25 % of tiers 1 + 2, editor SLA back-to-back) — each tier mapped to the budget it replaces: tooling, engineer time, the call centre. The invoice line is the signed receipt; sovereign deployments settle on the signed usage statement. VibOps never operates the customer's infrastructure.
+
+### Added — ADR 0090, metering proven actions where nothing leaves (Proposed)
+- The meter for a price per proven action in sovereign and air-gapped deployments: the licence carries the actions included per month and the product counts without ever blocking; every action's audit row carries its blast-radius class so the chain is recountable; a signed, content-free **usage statement** (counts by class and verdict, chain heads, anchors of the period) settles the overage and can leave the site on paper; a dispute is a recount on site under the auditor role; a connected sending is opt-in and carries the same document. Measured on 13/12/2026: the class is not in the audit rows today, the licence knows GPUs, users and clusters but not actions.
+
 ## [0.79.6] — 2026-12-11
 
 ### Fixed — the organisation's model is the one every request carries
