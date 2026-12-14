@@ -157,7 +157,7 @@ stolen key could not make.
 cosign verify \
   --certificate-identity-regexp '^https://github\.com/davidmacamara-boop/vibops/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/davidmacamara-boop/vibops-core:v0.79.8
+  ghcr.io/davidmacamara-boop/vibops-core:v0.79.9
 ```
 
 The identity flags are not optional decoration. Without them you would be
@@ -215,12 +215,12 @@ Mirror both registries into one of your own, then point the deployment at it.
 ```bash
 # On a machine with network access — copies manifests by digest, no rebuild
 for image in \
-  ghcr.io/davidmacamara-boop/vibops-core:v0.79.8 \
-  ghcr.io/davidmacamara-boop/vibops-agent:v0.79.8 \
-  ghcr.io/davidmacamara-boop/vibops-console:v0.79.8 \
-  ghcr.io/davidmacamara-boop/vibops-worker:v0.79.8 \
-  ghcr.io/davidmacamara-boop/vibops-llm-proxy:v0.79.8 \
-  ghcr.io/davidmacamara-boop/vibops-connect:v0.79.8 \
+  ghcr.io/davidmacamara-boop/vibops-core:v0.79.9 \
+  ghcr.io/davidmacamara-boop/vibops-agent:v0.79.9 \
+  ghcr.io/davidmacamara-boop/vibops-console:v0.79.9 \
+  ghcr.io/davidmacamara-boop/vibops-worker:v0.79.9 \
+  ghcr.io/davidmacamara-boop/vibops-llm-proxy:v0.79.9 \
+  ghcr.io/davidmacamara-boop/vibops-connect:v0.79.9 \
   docker.io/library/postgres:16-alpine \
   docker.io/library/redis:7-alpine \
   docker.io/library/caddy:2-alpine \
@@ -470,7 +470,7 @@ bash install.sh --domain vibops.example.com --llm-key sk-ant-xxx
 | Option | Default | Purpose |
 |---|---|---|
 | `--domain` | *(none)* | Domain for the reverse proxy. **Enables automatic HTTPS** — see below |
-| `--version` | latest release | Image tag to deploy, e.g. `v0.79.8` |
+| `--version` | latest release | Image tag to deploy, e.g. `v0.79.9` |
 | `--llm-key` | *(none)* | LLM provider API key. Can also be set later in `.env` |
 | `--llm-model` | `claude-sonnet-5` | Model name, interpreted by the active provider |
 | `--llm-provider` | `claude` | `claude`, `openai`, `ollama` or `nemotron` |
@@ -662,8 +662,13 @@ container still reported `LLM_PROVIDER=claude` and the agent kept failing on
 up healthy. So the documented way to install your own API key did nothing, and
 the symptom was indistinguishable from an invalid key.
 
-> **POC mode:** `AUTH_PASSWORD_HASH` is empty by default — the console opens without a login
-> screen. Suitable for a controlled POC environment. See Step 5 to enable auth.
+> **Authentication is always on.** The first visit opens the setup page, which creates the
+> first organisation and its admin; every visit after that is a login. Until 14/12/2026 this
+> note said that an empty `AUTH_PASSWORD_HASH` opened the console without a login screen: that
+> was true of the console's own guard and of the agent, and false of core — a browser without
+> a session reached the agent anonymous, which core admits as an admin of every tenant. A
+> token-less request is now refused by all three services unless `ALLOW_ANONYMOUS=1` on a
+> development stack. See Step 5.
 
 #### Step 4 — Verify
 
@@ -699,19 +704,17 @@ Services started by the stack, and how each is reached:
 | `backup` | — | Daily `pg_dump` → `/backups/` (30-day retention) |
 | `backup-offsite` | — | Copies each night's archive off the machine. Not started by default — see "Copying the backup off the machine" below |
 
-#### Step 5 — Bootstrap the first admin user (if auth is enabled)
+#### Step 5 — Bootstrap the first admin user
 
-To enable login, generate a password hash and add it to `.env`:
+Open the console: with no organisation yet, it shows the setup page, which creates
+the first organisation and its admin account in the database (`POST /api/v1/auth/setup`).
+Log in with that account afterwards. Nothing in `.env` turns authentication on or off:
+`AUTH_PASSWORD_HASH` is no longer read by any access decision (it survives for
+`install.sh`, which still writes it, and for older runbooks).
 
-```bash
-make hash PASSWORD=yourpassword
-# → 6e243a826c9e1d064c53ef577b5fa733:a5dc8542838e5faf... (salt:hash, scrypt)
-# Paste the whole line, colon included, into AUTH_PASSWORD_HASH in .env, then:
-docker compose up -d core
-```
-
-Again `up -d`, for the same reason as Step 3: `restart core` keeps the container's
-old `AUTH_PASSWORD_HASH`, so the password you just set would still be refused.
+Until 14/12/2026 this step asked for `make hash` and a paste into `AUTH_PASSWORD_HASH`,
+then `docker compose up -d core`. Core never read that variable; the agent and the
+console did, as their only switch — and `up -d core` recreated neither of them.
 
 This example said `$2b$12$...` until 01/10/2026. That is a bcrypt hash, and the
 product does not use bcrypt: `hash_password` is scrypt and returns a hex salt
@@ -940,7 +943,7 @@ agent:
 # the release. Set one of them only to impose your own value.
 core:
   secret:
-    authPasswordHash: ""               # generate below; empty = auth disabled
+    authPasswordHash: ""               # legacy — nothing reads it for access since 14/12/2026; keep empty
 
     # Licence — leave empty for 15-day trial
     licenceKey: ""
@@ -1049,15 +1052,13 @@ gateway comes in through the Ingress and is not concerned.
 Verified on 02/10/2026 on a managed OVH cluster running Canal, after confirming
 with a disposable pod that the cluster really does drop what a policy denies.
 
-**Generate a password hash for the admin user:**
-
-```bash
-docker run --rm --entrypoint python \
-  ghcr.io/davidmacamara-boop/vibops-core:v0.79.8 -c \
-  "from app.auth import hash_password; print(hash_password('yourpassword'))"
-# → 6e243a826c9e1d064c53ef577b5fa733:a5dc8542838e5faf... (salt:hash, scrypt)
-# Paste the whole line, colon included, in authPasswordHash above
-```
+**The first admin is created on the console's setup page**, on the first visit, in
+the database. Until 14/12/2026 this section asked for a password hash pasted into
+`authPasswordHash`: core never read it for access, and the chart passed it to
+neither the agent nor the console — the two services that did read it, as their
+only switch — so a Helm install ran both with a token-less request admitted as the
+reserved organisation. Both now refuse such a request unless `ALLOW_ANONYMOUS=1`
+on a development process, which the chart never sets.
 
 #### Step 3 — Install
 
@@ -1606,7 +1607,7 @@ docker run -d --name vibops-connect --restart unless-stopped \
   -e VIBOPS_CORE_URL="https://vibops.mycompany.com" \
   -e VIBOPS_GATEWAY_ID="3f2a…-…-…" \
   -e VIBOPS_TOKEN="kR7…" \
-  ghcr.io/davidmacamara-boop/vibops-connect:v0.79.8
+  ghcr.io/davidmacamara-boop/vibops-connect:v0.79.9
 ```
 
 Those three variables gate start-up: Connect exits immediately without any one
@@ -1953,7 +1954,7 @@ the policies do not constrain, nor on a cluster whose CNI ignores NetworkPolicy.
 | **Licence** | `LICENCE_KEY` | | optional — 15-day trial without |
 | **Database** | `POSTGRES_PASSWORD`, `DATABASE_URL` | ✓ `make quickstart` | |
 | **Security** | `SECRET_KEY`, `JWT_SECRET_KEY`, `VAULT_KEY`, `AUDIT_SIGNING_KEY` | ✓ `make quickstart` | |
-| **Auth** | `AUTH_PASSWORD_HASH` | | ✓ `make hash PASSWORD=…` |
+| **Auth** | — | | first admin created on the setup page |
 | **LLM** | `LLM_PROVIDER`, `LLM_API_KEY` | | ✓ API key required |
 | **LLM on-prem** | `LLM_BASE_URL` | | if `LLM_PROVIDER=openai` |
 | **LLM local** | `OLLAMA_URL` | default set | if `LLM_PROVIDER=ollama` |
@@ -1968,7 +1969,7 @@ the policies do not constrain, nor on a cluster whose CNI ignores NetworkPolicy.
 
 **Minimum required after `make quickstart`:**
 1. `LLM_API_KEY` — your LLM provider API key (not needed if `LLM_PROVIDER=ollama`)
-2. `AUTH_PASSWORD_HASH` — run `make hash PASSWORD=yourpassword` and paste the result
+2. nothing else: the first admin is created on the console's setup page
 
 ---
 
@@ -1981,7 +1982,8 @@ the policies do not constrain, nor on a cluster whose CNI ignores NetworkPolicy.
 | `SECRET_KEY` | `change-me` | AES key for the secrets vault — **change in prod** |
 | `JWT_SECRET_KEY` | `change-me` | JWT signing key — shared with Agent — **change in prod** |
 | `JWT_EXPIRE_HOURS` | `24` | Access token lifetime in hours |
-| `AUTH_PASSWORD_HASH` | `""` | bcrypt hash — empty disables password auth (dev mode) |
+| `AUTH_PASSWORD_HASH` | `""` | legacy — read by no access decision since 14/12/2026; `ALLOW_ANONYMOUS` is the only switch |
+| `ALLOW_ANONYMOUS` | `0` | `1` admits token-less requests as the reserved admin, in development only; refused in production. Read by core, agent and console |
 | `LICENCE_KEY` | `""` | RS256 JWT licence key — omit for the 15-day trial. `VIBOPS_LICENCE_KEY` is accepted as an alias |
 | `VAULT_KEY` | `""` | Fernet key for secret encryption — generate: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
 | `AUDIT_SIGNING_KEY` | `""` | Ed25519 seed signing what leaves the instance — audit exports, receipts, anchored chain heads — generate: `openssl rand -base64 32`. Public half on `GET /api/v1/audit/public-key`; a recipient verifies offline with the SDK (`pip install 'vibops[verify]'`, `vibops audit verify-export`). Rotate by moving the old seed to `AUDIT_SIGNING_KEY_PREVIOUS`. Empty: artefacts say "no signing key configured" |
@@ -2036,7 +2038,7 @@ the worst kind of documented knob. The real thinking settings are the three
 | `AWS_REGION` | AWS region |
 | `GIT_TOKEN` | GitHub/GitLab Personal Access Token |
 | `GIT_PROVIDER` | `github` or `gitlab` |
-| `GITHUB_WEBHOOK_SECRET` | Shared secret for incoming webhooks (GitHub or GitLab) |
+| `GITHUB_WEBHOOK_SECRET` | Platform-wide secret, kept for webhook subscriptions created before 14/12/2026; a subscription created since carries its own secret, shown once |
 | `DATADOG_API_KEY` | Datadog API key |
 | `DATADOG_APP_KEY` | Datadog application key |
 | `DATADOG_SITE` | Datadog site (default: `datadoghq.com`, EU: `datadoghq.eu`) |

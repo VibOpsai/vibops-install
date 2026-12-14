@@ -30,17 +30,17 @@ images:
   core:
     repository: ghcr.io/davidmacamara-boop/vibops-core
     tag: ""
-    digest: "sha256:72b32375c2ade1bdaabfbe8ba9f198cfa43526ea80b52d6a2dff15b7c5e0f558"
+    digest: "sha256:904691480fb6b44e6dda96425e3d32d892474b12e7f561ff08a0428f221c9b64"
     pullPolicy: IfNotPresent
   agent:
     repository: ghcr.io/davidmacamara-boop/vibops-agent
     tag: ""
-    digest: "sha256:f3da05d668ea2bb79ebd9a23da0b681e2ceb54aea74906755e5a899c7e44d212"
+    digest: "sha256:624224b7607fd6281e74c156ceab1644ea4b0138b3f6f8d05f35f60c2f64d6e8"
     pullPolicy: IfNotPresent
   console:
     repository: ghcr.io/davidmacamara-boop/vibops-console
     tag: ""
-    digest: "sha256:0a6ff598ed78b1c21d5e2b84cd9d32d204962668655fb2386290c2be2febf258"
+    digest: "sha256:c9bc1456c9a6b977b1114f2b8f3edadf108d6d1783d876fbee8ceeea55b9c4e2"
     pullPolicy: IfNotPresent
 
 # ── Namespace ─────────────────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ core:
     auditSigningKey: ""    # generated — Ed25519 seed for exports, receipts and anchored heads (ADR 0089); rotatable: a new seed wins
     auditSigningKeyPrevious: ""  # the seed(s) just rotated out, comma-separated, oldest last — kept while their artefacts are to be verified
     jwtSecretKey: ""       # generated — the agent reads this same Secret
-    authPasswordHash: ""   # vide = auth désactivée
+    authPasswordHash: ""   # legacy — read by no access decision since 14/12/2026 (the first admin is created on the console's setup page); keep empty
 
     # ── Email / SMTP ─────────────────────────────────────────────────────────
     # Requis pour la reinitialisation de mot de passe en mode multi-utilisateur.

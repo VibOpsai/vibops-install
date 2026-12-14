@@ -28,10 +28,12 @@ python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().
 
 # JWT_SECRET_KEY et SECRET_KEY (HMAC — signatures)
 python3 -c "import secrets; print(secrets.token_hex(32))"
-
-# AUTH_PASSWORD_HASH (admin password)
-python3 -c "from passlib.context import CryptContext; print(CryptContext(schemes=['bcrypt']).hash('CHANGE_ME'))"
 ```
+
+Le mot de passe de l'administrateur ne passe pas par un secret : le premier
+compte est créé sur la page de première installation de la console, en base.
+(`AUTH_PASSWORD_HASH` n'est plus lu par aucune décision d'accès depuis le
+14/12/2026.)
 
 Créer `my-secrets.yaml` (ne jamais commiter ce fichier) :
 
@@ -43,7 +45,6 @@ core:
   secret:
     secretKey: "<fernet key>"
     jwtSecretKey: "<hex 64>"
-    authPasswordHash: "<bcrypt hash>"
     vaultKey: "<fernet key>"
     licenceKey: "<jwt licence — contacter david@vibops.ai>"
 
@@ -125,7 +126,7 @@ Attendre que tous les pods soient `Running` (2–5 min, init container migration
 # URL console
 open https://vibops.yourcompany.com
 
-# Credentials : admin / <mot de passe du AUTH_PASSWORD_HASH>
+# Première visite : la page d'installation crée l'organisation et son admin
 ```
 
 Vérifier dans Admin → Licence que la clé est reconnue.
@@ -263,7 +264,7 @@ helm rollback vibops 3 -n vibops
 
 - [ ] DB externe configurée (pas le sub-chart Bitnami)
 - [ ] `SECRET_KEY` et `JWT_SECRET_KEY` ≠ valeurs par défaut
-- [ ] `AUTH_PASSWORD_HASH` configuré (password admin fort)
+- [ ] Premier admin créé sur la page d'installation, avec un mot de passe fort
 - [ ] `VAULT_KEY` configuré (chiffrement des secrets vault)
 - [ ] Licence VibOps activée
 - [ ] TLS actif (cert-manager + Let's Encrypt)

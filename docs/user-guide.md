@@ -2168,10 +2168,12 @@ Configure your organization to authenticate via a corporate identity provider:
 | Google Workspace | Standard Google OIDC endpoint |
 | Custom OIDC | Any compliant provider — supply issuer URL manually |
 
-1. Admin → **Security → SSO**
+1. Admin → **Security → SSO** (the OIDC settings are set through `PUT /api/v1/sso/config`; the console shows LDAP)
 2. Select provider, paste Client ID and Client Secret
 3. Enable **JIT provisioning** to create accounts automatically on first login
-4. Toggle **SSO enabled**
+4. **Restrict the email domains** (`oidc_allowed_domains`, e.g. `["acme.com"]`). On a Google provider this is the only binding between the organisation and the identities Google asserts: without it, any Google account is a valid login — restrict the OAuth client to your Workspace as well.
+5. Decide whether an SSO identity may be **linked to an existing local account** by email (`oidc_link_local_accounts`, on by default; off, a password account signs in with its password or not at all).
+6. Toggle **SSO enabled**
 
 Full OIDC flow and API reference: see [SSO / OIDC Integration](#sso--oidc-integration-issue-9).
 
@@ -3516,6 +3518,12 @@ Enabling SSO without the required fields returns HTTP 422.
 #### JIT user provisioning
 
 With `oidc_jit_provisioning: true` (default), users are created automatically on first SSO login with `oidc_default_role`. Set to `false` to require pre-created user accounts.
+
+#### What the door checks before provisioning (since 14/12/2026)
+
+- **The provider must assert the email.** An id_token with `email_verified: false` is refused on every provider; on `google` the claim must be present and true. Providers that never send it (Azure AD) pass — the organisation administers that directory.
+- **`oidc_allowed_domains`** — when set, an email outside the listed domains is refused (`403`). Empty or null means no restriction. On a Google provider the issuer is Google itself and the JWKS global, so this list is the organisation's only binding; set it.
+- **`oidc_link_local_accounts`** — on by default: an existing account with the same email is the identity's, as ADR 0041 documents. Off: only accounts SSO itself created are linked; a password account answers `403` and keeps its password.
 
 #### OIDC flow
 
