@@ -7,6 +7,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.80.0] — 2026-12-23
+
+### Added — the free MCP server reads the whole product, and the agent catches up
+- **60 read-only tools on the MCP server, 117 → 177.** Observation (+26: workloads and their GPU metrics by namespace, pod and workload, insights, recommendations, health predictions, bare-metal nodes, the last discovery), governance (+18: approvals, correlated alert groups, alert rules and channels, notification deliveries, AI Act score and controls, compliance check results, the audit export and its public key), FinOps (+12: VM chargeback, rate cards, agent budgets, budget alerts, inference logs, signed billing export, cloud price lookup) and a new **GreenOps** family (5: energy and carbon, grid factors, measurement sources, the SCI components, the NumEcoEval inventory). All generated from the API specification.
+- **51 of those reads reach the console agent**, 324 → 375 tools. None joins the core offer: they are named in the cached prompt and loaded on demand (ADR 0080). Four MCP names were aligned on the agent's existing ones instead of being duplicated (`get_migration_next_to_launch`, `list_intervention_receipts`, `get_intervention_receipt`).
+- **vSphere: a VM summary that can say whose VM it is** — `datacenter`, `folder`, `cluster`, `resource_pool`, `annotation` and `custom_attributes`, from the SOAP API the connector already speaks. vCenter *tags* stay out: they live in the Automation REST API.
+- **`LLM_PROVIDER_ONLY`** — through a routing gateway (OpenRouter), the only hosts allowed to serve the model, beside the existing `LLM_PROVIDER_IGNORE`. Excluding hosts cannot pin a measurement or a deployment to one; an allow-list can.
+
+### Fixed — nine agent tools called a route core does not serve
+- **`get_chargeback` returns the month asked for.** It queried the list endpoint with `year` and `month` as parameters that endpoint does not take, received every month, and presented it as the one requested.
+- **`list_alerts` filters on the cluster.** Wrong path (`/alerts/history` for `/alert-history`) and a filter sent as `cluster_name` where the API reads `cluster`.
+- **`get_workload_breakdown`, `get_gpu_metrics`, `get_cost_estimate`, `evaluate_job`, `get_siem_config`, `update_siem_config` and `push_to_siem` answered 404.** Each now calls the route that exists; three also carried a parameter contract the endpoint never accepted, corrected with the path. `get_cost_estimate` reports spend already incurred over the last `hours` — it never priced a hypothetical configuration, and its description no longer says it does.
+- **vSphere: `cluster=` filters on a cluster** (it matched a resource pool or a datacenter), **`datacenter=` is read** (it was in the schema and ignored), and the folder walk is bounded.
+- A new guard asserts the verb and path of every table-driven agent route against the API specification; the tool-parity check now derives the MCP modules it scans from the server's own imports, having missed a whole family.
+
+### Changed
+- **One name for the product: VibOps — The AI Infrastructure Engine**, on the README, the package descriptions, the installer notes and the agent's system prompt, with both halves of the datacenter — traditional virtual machines and AI accelerators — in every tagline that used to say GPU.
+- **Model qualification: Qwen 4 35B-A3B measured**, one failure in 1,600 trials, level with Qwen3.8-27B. The public page now states what the same night established: through a routing gateway the host that serves a model is part of its rate — one scenario, eight runs, 0 failures in 300 trials on two hosts and 27 in 500 on two others — so the published figures are a blend, and a re-measurement on named hosts is next.
+
 ## [0.79.9] — 2026-12-14
 
 ### Fixed — the authentication doors and tenancy, first layer of the full-file review (13–14/12/2026)

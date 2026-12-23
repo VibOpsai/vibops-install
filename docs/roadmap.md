@@ -174,7 +174,7 @@ _Last updated: 2026-11-02 · v0.68.0_
 - [x] 3 config tools — set cluster rate, register/delete gateway
 - [x] 22 governance tools — anomalies, AI Act, compliance reports, audit chain, policy, agent identities, dependency graph, LLM-as-judge
 - [x] 4 FinOps tools — budget, chargeback, spend trend, waste analysis
-- [x] **117 tools total** — published on PyPI (`vibops-mcp`) + GitHub
+- [x] **177 tools total** — published on PyPI (`vibops-mcp`) + GitHub
 
 ### Security
 - [x] CVE scanning — `pip-audit` on all `requirements.txt` + Trivy filesystem scan, blocking on HIGH/CRITICAL, runs on every push and PR

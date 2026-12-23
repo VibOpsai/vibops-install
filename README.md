@@ -8,7 +8,7 @@
 "Why is the inference service slow? Fix it."
 ```
 
-VibOps is an AI-native GPU infrastructure operations platform. A single conversation replaces kubectl, Helm, and CI/CD pipelines for managing GPU clusters.
+VibOps — The AI Infrastructure Engine. A single conversation replaces kubectl, Helm and CI/CD pipelines, across traditional virtual machines and AI accelerators alike.
 
 ---
 
