@@ -7,6 +7,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.80.1] — 2026-12-30
+
+### Fixed — prose written beside tool calls is no longer welded to the answer
+
+- A model that writes a sentence while calling its tools ("Checking the
+  fleet…") had it streamed straight into the answer that followed:
+  "…the clusters.Your fleet has…", six turns of six on Mistral 5 Flash on
+  the demo, 30/12/2026. The streamed loop now sends a paragraph break between
+  the prose of two model calls. Nothing is removed, and a model that writes
+  nothing beside its tools sees no change.
+
+### Fixed — a model call can no longer stay open forever
+
+- The agent's LLM client bounded the silence between two reads
+  (`LLM_TIMEOUT_SECONDS`) and nothing else. A backend that kept the connection
+  alive without finishing held a call open for more than an hour on 29/12/2026
+  (L3 series, Mistral 5 Flash through OpenRouter). Every call now has a total
+  deadline, `LLM_CALL_DEADLINE_SECONDS` (default 150 s, never below the
+  transport timeout, 0 to disable); waits on a rate limit are excluded.
+- Past the deadline the operator reads "the model backend did not finish
+  answering" with the setting that moves it, and the L3 harness counts the
+  trial as a serving limit instead of hanging without a record.
+
+### Added — Mistral 5 Flash on the qualification grid
+
+- Sixteen scenarios × 100 trials through OpenRouter, served by Mistral alone:
+  0 failures in 1,600 trials, 103 protocol deviations on two scenarios, no
+  serving limit. The row joins `docs/public/model-qualification.md` (recomputed
+  by `tests/test_the_public_model_table_is_recomputable.py`) and the
+  engineering record says what differs from the other rows — one host, a later
+  catalogue, a public-preview licence.
+
+### Changed — the support bundle can leave a sovereign site
+- **`make debug` redacts everything it archives, not only `.env`.** It now runs `scripts/support-bundle.sh`. Logs, the Caddyfile and every check result pass through one redaction pass: secret values, credentials in URLs, bearer tokens, JWTs, API key shapes, e-mail addresses, IP and MAC addresses, and the host names the installation declares. Pseudonyms are stable across files, and the table that maps them back is written beside the archive, never inside it. The previous recipe replaced `.env` values and shipped the logs as they were, while the manual said "No secrets are included".
+- **An archive that still holds a secret is not written.** After redaction the tree is searched for the literal value of every sensitive `.env` entry and every declared host name; a hit exits 2 and names the file and the variable.
+- **The bundle carries what the manual listed and the recipe never collected**: core health, PostgreSQL readiness and schema revision, clock and time synchronisation, restart counts and OOM flags per container, and DNS/TCP/TLS reachability of the model endpoint from the agent container.
+
 ## [0.80.0] — 2026-12-23
 
 ### Added — the free MCP server reads the whole product, and the agent catches up

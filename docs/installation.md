@@ -157,7 +157,7 @@ stolen key could not make.
 cosign verify \
   --certificate-identity-regexp '^https://github\.com/davidmacamara-boop/vibops/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/davidmacamara-boop/vibops-core:v0.80.0
+  ghcr.io/davidmacamara-boop/vibops-core:v0.80.1
 ```
 
 The identity flags are not optional decoration. Without them you would be
@@ -215,12 +215,12 @@ Mirror both registries into one of your own, then point the deployment at it.
 ```bash
 # On a machine with network access — copies manifests by digest, no rebuild
 for image in \
-  ghcr.io/davidmacamara-boop/vibops-core:v0.80.0 \
-  ghcr.io/davidmacamara-boop/vibops-agent:v0.80.0 \
-  ghcr.io/davidmacamara-boop/vibops-console:v0.80.0 \
-  ghcr.io/davidmacamara-boop/vibops-worker:v0.80.0 \
-  ghcr.io/davidmacamara-boop/vibops-llm-proxy:v0.80.0 \
-  ghcr.io/davidmacamara-boop/vibops-connect:v0.80.0 \
+  ghcr.io/davidmacamara-boop/vibops-core:v0.80.1 \
+  ghcr.io/davidmacamara-boop/vibops-agent:v0.80.1 \
+  ghcr.io/davidmacamara-boop/vibops-console:v0.80.1 \
+  ghcr.io/davidmacamara-boop/vibops-worker:v0.80.1 \
+  ghcr.io/davidmacamara-boop/vibops-llm-proxy:v0.80.1 \
+  ghcr.io/davidmacamara-boop/vibops-connect:v0.80.1 \
   docker.io/library/postgres:16-alpine \
   docker.io/library/redis:7-alpine \
   docker.io/library/caddy:2-alpine \
@@ -470,7 +470,7 @@ bash install.sh --domain vibops.example.com --llm-key sk-ant-xxx
 | Option | Default | Purpose |
 |---|---|---|
 | `--domain` | *(none)* | Domain for the reverse proxy. **Enables automatic HTTPS** — see below |
-| `--version` | latest release | Image tag to deploy, e.g. `v0.80.0` |
+| `--version` | latest release | Image tag to deploy, e.g. `v0.80.1` |
 | `--llm-key` | *(none)* | LLM provider API key. Can also be set later in `.env` |
 | `--llm-model` | `claude-sonnet-5` | Model name, interpreted by the active provider |
 | `--llm-provider` | `claude` | `claude`, `openai`, `ollama` or `nemotron` |
@@ -1607,7 +1607,7 @@ docker run -d --name vibops-connect --restart unless-stopped \
   -e VIBOPS_CORE_URL="https://vibops.mycompany.com" \
   -e VIBOPS_GATEWAY_ID="3f2a…-…-…" \
   -e VIBOPS_TOKEN="kR7…" \
-  ghcr.io/davidmacamara-boop/vibops-connect:v0.80.0
+  ghcr.io/davidmacamara-boop/vibops-connect:v0.80.1
 ```
 
 Those three variables gate start-up: Connect exits immediately without any one
@@ -2105,6 +2105,13 @@ agent:
   `LLM_TIMEOUT_SECONDS` (`.env`) or `agent.env.LLM_TIMEOUT_SECONDS` (Helm) —
   default `120`. Until that release the value was fixed in the code, so this
   path had nothing to adjust.
+- **A call has a deadline of its own.** `LLM_TIMEOUT_SECONDS` bounds the silence
+  between two reads, not the call: a backend that keeps the connection alive
+  and never finishes is not cut by it. `LLM_CALL_DEADLINE_SECONDS` — default
+  `150`, never below `LLM_TIMEOUT_SECONDS`, `0` to disable — is the longest one
+  model call may last. Past it the operator reads that the backend did not
+  finish answering, instead of watching a turn that never ends. A wait the
+  backend asks for on a rate limit does not count against it.
 - **A GPU is the real answer** for an on-prem model driving this many tools; the
   timeout makes CPU inference possible, not comfortable.
 
@@ -2238,14 +2245,36 @@ make debug
 ```
 
 This produces a `vibops-debug-YYYY-MM-DD-HHMMSS.tar.gz` file containing:
-- System info (OS, CPU, RAM, disk, Docker version)
-- Container status and resource usage
-- Logs (last 500 lines per service)
-- Health check results
-- PostgreSQL and Redis connectivity
-- Environment configuration (all secrets automatically redacted)
+- System info (OS, CPU, RAM, disk, clock and time synchronisation, Docker version)
+- Container status, restart counts, exit codes, health-check output and resource usage
+- Logs (last 6 hours per service, 5,000 lines at most)
+- Core health check result, PostgreSQL readiness and schema revision
+- Reachability of the model endpoint from the agent container (DNS, TCP, TLS)
+- Environment configuration: variable names, with secrets shown only as set or empty
 
-Send this file to **david@vibops.ai** for support. No secrets are included.
+**Nothing is sent.** The archive stays on the machine, and it is built to be
+handed over from a site the vendor cannot reach:
+
+- Every file is redacted before it is archived: secret values, credentials in
+  URLs, tokens, e-mail addresses, IP and MAC addresses, and the host names your
+  `.env` and `Caddyfile` declare. Pseudonyms are stable (`ip-priv-3` is the same
+  machine in every log).
+- The archive is then checked a second time. If the value of a secret from
+  `.env` or a declared host name is still in it, no archive is written.
+- A `vibops-debug-….mapping.txt` file is written beside the archive. It maps the
+  pseudonyms back and is **not** part of the archive: keep it.
+
+The script cannot know a customer or project name that appears in a log line.
+Mask those yourself, widen the log window if needed, and read the result before
+it leaves:
+
+```bash
+make debug ARGS="--since 24h --mask Acme --mask projet-x"
+tar -xzf vibops-debug-*.tar.gz && less vibops-debug-*/README.txt
+```
+
+Not collected: database rows, the audit log, backups, volume contents. Then send
+the archive to **david@vibops.ai** through the channel your security policy allows.
 
 ### Common issues
 
